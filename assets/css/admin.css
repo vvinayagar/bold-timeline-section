@@ -1,0 +1,30 @@
+.bts-items {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 800px;
+}
+
+.bts-item {
+	background: #fff;
+	border: 1px solid #ccd0d4;
+	padding: 16px;
+	border-radius: 6px;
+}
+
+.bts-item-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8px;
+}
+
+.bts-padding-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	gap: 12px;
+}
+
+.bts-padding-fields input {
+	max-width: 100px;
+}

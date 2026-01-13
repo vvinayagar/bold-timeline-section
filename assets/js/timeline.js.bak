@@ -1,0 +1,335 @@
+document.addEventListener('DOMContentLoaded', function () {
+    var timelines = document.querySelectorAll('.bts-timeline');
+    if (!timelines.length) {
+        return;
+    }
+
+    timelines.forEach(function (timeline) {
+        var payload = timeline.getAttribute('data-items');
+        var defaultImage = timeline.getAttribute('data-default-image') || '';
+        var yearMode = timeline.getAttribute('data-year-mode') || 'horizontal';
+
+        if (!payload) {
+            return;
+        }
+
+        var items;
+        try {
+            items = JSON.parse(payload);
+        } catch (err) {
+            return;
+        }
+
+        if (!items || !items.length) {
+            return;
+        }
+
+        if ('memory' === yearMode) {
+            initMemoryLane(timeline, items, defaultImage);
+            return;
+        }
+
+        initClassicTimeline(timeline, items, defaultImage, yearMode);
+    });
+
+    function initClassicTimeline(timeline, items, defaultImage, mode) {
+        var yearEl = timeline.querySelector('.bts-year-value');
+        var wheelTrack = timeline.querySelector('.bts-year-wheel-track');
+        var wheelContainer = timeline.querySelector('.bts-year-wheel');
+        var imgEl = timeline.querySelector('.bts-image');
+        var descEl = timeline.querySelector('.bts-description');
+        var upBtn = timeline.querySelector('.bts-btn-up');
+        var downBtn = timeline.querySelector('.bts-btn-down');
+        var currentIndex = 0;
+        var autoTimer = null;
+        var scrambleTimer = null;
+        var wheelItems = [];
+
+        function scrambleYear(target) {
+            if (!yearEl) {
+                return;
+            }
+
+            var value = String(target || '');
+            var frame = 0;
+            var total = Math.max(14, value.length * 4);
+
+            if (scrambleTimer) {
+                clearInterval(scrambleTimer);
+            }
+
+            scrambleTimer = setInterval(function () {
+                frame += 1;
+                var scrambled = '';
+                for (var i = 0; i < value.length; i += 1) {
+                    if (frame >= total - 3) {
+                        scrambled += value.charAt(i);
+                    } else {
+                        scrambled += Math.floor(Math.random() * 10);
+                    }
+                }
+                yearEl.textContent = scrambled;
+                if (frame >= total) {
+                    clearInterval(scrambleTimer);
+                    yearEl.textContent = value;
+                }
+            }, 28);
+        }
+
+        function render(index) {
+            var item = items[index];
+            if (!item) {
+                return;
+            }
+
+            scrambleYear(item.year || '');
+
+            if (imgEl) {
+                var imageUrl = item.image || defaultImage || '';
+                imgEl.src = imageUrl;
+                imgEl.alt = item.headline || item.year || 'Timeline image';
+            }
+
+            if (descEl) {
+                descEl.innerHTML = item.description || '';
+            }
+
+            if ('wheel' === mode || 'line' === mode) {
+                updateWheel();
+            }
+
+            timeline.classList.remove('bts-animate');
+            void timeline.offsetWidth;
+            timeline.classList.add('bts-animate');
+        }
+
+        function update(delta, skipAuto) {
+            currentIndex = (currentIndex + delta + items.length) % items.length;
+            render(currentIndex);
+            if (!skipAuto) {
+                resetAuto();
+            }
+        }
+
+        function resetAuto() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+            }
+            autoTimer = setInterval(function () {
+                update(1, true);
+            }, 8000);
+        }
+
+        function updateWheel() {
+            if (!wheelTrack || !wheelContainer) {
+                return;
+            }
+
+            if (!wheelItems.length) {
+                wheelItems = wheelTrack.querySelectorAll('.bts-year-wheel-item');
+            }
+
+            if (!wheelItems.length) {
+                return;
+            }
+
+            var itemHeight = wheelItems[0].offsetHeight || 46;
+            var containerHeight = wheelContainer.offsetHeight || 200;
+            var destination = -currentIndex * itemHeight + (containerHeight / 2 - itemHeight / 2);
+
+            if (window.gsap && typeof window.gsap.to === 'function') {
+                window.gsap.to(wheelTrack, {
+                    y: destination,
+                    duration: 0.6,
+                    ease: 'power3.out',
+                });
+            } else {
+                wheelTrack.style.transform = 'translateY(' + destination + 'px)';
+            }
+
+            wheelItems.forEach(function (el, idx) {
+                el.classList.toggle('is-active', idx === currentIndex);
+            });
+        }
+
+        if (upBtn) {
+            upBtn.addEventListener('click', function () {
+                update(-1);
+            });
+        }
+
+        if (downBtn) {
+            downBtn.addEventListener('click', function () {
+                update(1);
+            });
+        }
+
+        if ('line' === mode) {
+            timeline.addEventListener('wheel', function (event) {
+                event.preventDefault();
+                update(event.deltaY > 0 ? 1 : -1);
+            });
+        }
+
+        render(currentIndex);
+        resetAuto();
+    }
+
+    function initMemoryLane(timeline, items, defaultImage) {
+        var yearButtons = timeline.querySelectorAll('.bts-memory-year');
+        var yearLabel = timeline.querySelector('.bts-memory-year-label');
+        var headlineEl = timeline.querySelector('.bts-memory-headline');
+        var descEl = timeline.querySelector('.bts-memory-description');
+        var mediaImg = timeline.querySelector('.bts-memory-image');
+        var yearLarge = timeline.querySelector('.bts-memory-year-large');
+        var highlight = timeline.querySelector('.bts-memory-line-highlight');
+        var divider = timeline.querySelector('.bts-memory-divider');
+        var prevBtn = timeline.querySelector('[data-memory-prev]');
+        var nextBtn = timeline.querySelector('[data-memory-next]');
+        var currentIndex = 0;
+        var autoTimer = null;
+        var scrambleTimer = null;
+
+        if (!yearButtons.length) {
+            return;
+        }
+
+        function scrambleValue(value, el) {
+            if (!el) {
+                return;
+            }
+
+            var target = String(value || '');
+            var frame = 0;
+            var total = Math.max(18, target.length * 4);
+
+            if (scrambleTimer) {
+                clearInterval(scrambleTimer);
+            }
+
+            scrambleTimer = setInterval(function () {
+                frame += 1;
+                var display = '';
+                for (var i = 0; i < target.length; i += 1) {
+                    if (frame >= total - 3) {
+                        display += target.charAt(i);
+                    } else {
+                        display += Math.floor(Math.random() * 10);
+                    }
+                }
+                el.textContent = display;
+                if (frame >= total) {
+                    clearInterval(scrambleTimer);
+                    el.textContent = target;
+                }
+            }, 28);
+        }
+
+        function updateHighlight() {
+            if (!divider || !highlight) {
+                return;
+            }
+
+            var button = yearButtons[currentIndex];
+            if (!button) {
+                return;
+            }
+
+            var dividerRect = divider.getBoundingClientRect();
+            var buttonRect = button.getBoundingClientRect();
+            var offset = buttonRect.top + buttonRect.height / 2 - dividerRect.top;
+            var clamped = Math.max(0, Math.min(dividerRect.height, offset));
+            highlight.style.top = clamped + 'px';
+        }
+
+        function goTo(targetIndex, skipAuto) {
+            var index = targetIndex;
+            while (index < 0) {
+                index += items.length;
+            }
+            currentIndex = index % items.length;
+            var item = items[currentIndex];
+            if (!item) {
+                return;
+            }
+
+            var textYear = item.year || '';
+            var headline = item.headline || textYear || '';
+            var description = item.description || '';
+            var imageUrl = item.image || defaultImage || '';
+
+            scrambleValue(textYear, yearLarge);
+
+            if (yearLabel) {
+                yearLabel.textContent = textYear;
+            }
+            if (headlineEl) {
+                headlineEl.textContent = headline;
+            }
+            if (descEl) {
+                descEl.innerHTML = description;
+            }
+            if (mediaImg) {
+                mediaImg.src = imageUrl;
+                mediaImg.alt = headline || textYear || 'Timeline image';
+            }
+
+            yearButtons.forEach(function (button, idx) {
+                if (idx === currentIndex) {
+                    button.classList.add('is-active');
+                    button.setAttribute('aria-pressed', 'true');
+                } else {
+                    button.classList.remove('is-active');
+                    button.setAttribute('aria-pressed', 'false');
+                }
+            });
+
+            window.requestAnimationFrame(function () {
+                updateHighlight();
+            });
+
+            timeline.classList.remove('bts-animate');
+            void timeline.offsetWidth;
+            timeline.classList.add('bts-animate');
+
+            if (!skipAuto) {
+                resetAuto();
+            }
+        }
+
+        function resetAuto() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+            }
+            autoTimer = setInterval(function () {
+                goTo(currentIndex + 1, true);
+            }, 8000);
+        }
+
+        yearButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var idx = parseInt(button.getAttribute('data-index'), 10);
+                if (isNaN(idx)) {
+                    return;
+                }
+                goTo(idx);
+            });
+        });
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function () {
+                goTo(currentIndex - 1);
+            });
+        }
+
+        if (nextBtn) {
+            nextBtn.addEventListener('click', function () {
+                goTo(currentIndex + 1);
+            });
+        }
+
+        window.addEventListener('resize', updateHighlight);
+        goTo(0, true);
+        resetAuto();
+    }
+});
